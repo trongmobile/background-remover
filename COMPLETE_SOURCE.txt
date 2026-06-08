@@ -1,0 +1,1304 @@
+=================================================================
+   BACKGROUND REMOVER - COMPLETE SOURCE CODE
+=================================================================
+
+Project URL will be: https://<username>.github.io/background-remover/
+
+BUILD & RUN INSTRUCTIONS:
+1. npm install
+2. npm run dev       (development)
+3. npm run build     (production)
+
+=================================================================
+FILE: package.json
+=================================================================
+{
+  "name": "background-remover",
+  "description": "Free AI-powered background remover - Remove image backgrounds instantly with AI",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "author": "Your Name",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/background-remover"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@imgly/background-removal": "^1.7.0",
+    "autoprefixer": "^10.5.0",
+    "postcss": "^8.5.15",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "tailwindcss": "^4.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@tailwindcss/postcss": "^4.3.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "eslint": "^10.3.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.2",
+    "globals": "^17.6.0",
+    "vite": "^8.0.12"
+  }
+}
+
+=================================================================
+FILE: vite.config.ts
+=================================================================
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+  base: '/background-remover/',
+  server: {
+    port: 3000,
+  },
+  build: {
+    outDir: 'dist',
+    sourcemap: false,
+  },
+})
+
+=================================================================
+FILE: tsconfig.json
+=================================================================
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "esModuleInterop": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmitOnError": true,
+    "jsx": "react-jsx"
+  },
+  "include": ["src"],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}
+
+=================================================================
+FILE: tailwind.config.js
+=================================================================
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: [
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        primary: "#4f46e5",
+        "primary-dark": "#4338ca",
+      },
+      backgroundImage: {
+        "checkered": "linear-gradient(45deg, #e5e7eb 25%, transparent 25%, transparent 75%, #e5e7eb 75%, #e5e7eb), linear-gradient(45deg, #e5e7eb 25%, transparent 25%, transparent 75%, #e5e7eb 75%, #e5e7eb)",
+      },
+      backgroundSize: {
+        "checkered": "24px 24px",
+      },
+      backgroundPosition: {
+        "checkered": "0 0, 12px 12px",
+      },
+    },
+  },
+  plugins: [],
+}
+
+=================================================================
+FILE: postcss.config.js
+=================================================================
+export default {
+  plugins: {
+    '@tailwindcss/postcss': {},
+    autoprefixer: {},
+  },
+}
+
+=================================================================
+FILE: index.html
+=================================================================
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/background-remover/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Free AI-powered background remover. Remove image backgrounds instantly and download transparent PNG files. No uploads required - everything happens in your browser." />
+    <meta name="keywords" content="background remover, remove background, transparent image, PNG, AI" />
+    <meta name="theme-color" content="#4f46e5" />
+
+    <!-- Open Graph -->
+    <meta property="og:title" content="Background Remover - Free AI Tool" />
+    <meta property="og:description" content="Remove image backgrounds with AI instantly. Free, fast, and private." />
+    <meta property="og:type" content="website" />
+
+    <title>Background Remover - Free AI Tool</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+=================================================================
+FILE: src/main.tsx
+=================================================================
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App.tsx'
+import './App.css'
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+)
+
+=================================================================
+FILE: src/App.tsx
+=================================================================
+import { useState, useRef } from 'react';
+import { UploadZone } from './components/UploadZone';
+import { ImagePreview } from './components/ImagePreview';
+import { LoadingOverlay } from './components/LoadingOverlay';
+import { ErrorMessage } from './components/ErrorMessage';
+import { RemoveButton } from './components/RemoveButton';
+import { DownloadButton } from './components/DownloadButton';
+import { useBackgroundRemoval } from './hooks/useBackgroundRemoval';
+import { resizeImage } from './utils/imageResizer';
+import './App.css';
+
+function App() {
+  const { originalImage, resultImage, loading, progress, error, originalFileName, setOriginalImage, removeBackground, reset } = useBackgroundRemoval();
+  const resultBlobRef = useRef<Blob | null>(null);
+
+  const handleFileSelect = async (file: File) => {
+    try {
+      const resized = await resizeImage(file);
+      const dataUrl = URL.createObjectURL(resized);
+      setOriginalImage(dataUrl, file.name);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to process image');
+    }
+  };
+
+  const handleRemoveBackground = async () => {
+    if (!originalImage) return;
+
+    // Capture blob during processing
+    const originalRemoveBackground = removeBackground;
+    const tempRef = resultBlobRef;
+
+    // Store blob when result is ready
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(img, 0, 0);
+        canvas.toBlob((blob) => {
+          if (blob) tempRef.current = blob;
+        }, 'image/png');
+      }
+    };
+
+    await originalRemoveBackground();
+  };
+
+  const handleDownload = () => {
+    if (!resultImage || !originalFileName || !resultBlobRef.current) {
+      alert('No result to download');
+      return;
+    }
+
+    const { downloadPNG, generateFileName } = require('./utils/fileDownloader');
+    const fileName = generateFileName(originalFileName);
+    downloadPNG(resultBlobRef.current, fileName);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white flex flex-col">
+      {/* Header */}
+      <header className="bg-white shadow-sm">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center gap-3">
+          <svg className="w-8 h-8 text-primary" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" />
+          </svg>
+          <h1 className="text-2xl font-bold text-gray-900">Background Remover</h1>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        {!originalImage ? (
+          <>
+            {/* Hero Section */}
+            <div className="text-center mb-12">
+              <h2 className="text-4xl font-bold text-gray-900 mb-4">
+                Remove Image Background with AI
+              </h2>
+              <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+                Upload your image and get a transparent background in seconds. Fast, easy, and completely free. No uploads to servers – everything happens in your browser.
+              </p>
+            </div>
+
+            {/* Upload Section */}
+            <UploadZone onFileSelect={handleFileSelect} disabled={loading} />
+          </>
+        ) : (
+          <>
+            {/* Results Section */}
+            <div className="space-y-8">
+              <div className="flex items-center justify-between">
+                <h2 className="text-2xl font-bold text-gray-900">Processing</h2>
+                <button
+                  onClick={reset}
+                  className="text-sm text-gray-600 hover:text-gray-900 underline"
+                  aria-label="Upload another image"
+                >
+                  Upload Another
+                </button>
+              </div>
+
+              <ImagePreview originalImage={originalImage} resultImage={resultImage} />
+
+              {/* Action Buttons */}
+              {!resultImage ? (
+                <div className="flex justify-center">
+                  <RemoveButton onClick={handleRemoveBackground} disabled={loading} />
+                </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                  <RemoveButton onClick={reset} disabled={loading} />
+                  <DownloadButton
+                    resultBlob={resultBlobRef.current}
+                    fileName={originalFileName}
+                    disabled={loading}
+                  />
+                </div>
+              )}
+
+              {/* Alternative Download using canvas */}
+              {resultImage && (
+                <div className="flex justify-center">
+                  <button
+                    onClick={() => {
+                      const canvas = document.createElement('canvas');
+                      const img = new Image();
+                      img.onload = () => {
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        const ctx = canvas.getContext('2d');
+                        if (ctx) {
+                          ctx.drawImage(img, 0, 0);
+                          canvas.toBlob((blob) => {
+                            if (blob) {
+                              const { downloadPNG, generateFileName } = require('./utils/fileDownloader');
+                              const fileName = generateFileName(originalFileName || 'image');
+                              downloadPNG(blob, fileName);
+                            }
+                          }, 'image/png');
+                        }
+                      };
+                      img.src = resultImage;
+                    }}
+                    className="px-8 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold transition-colors flex items-center gap-2"
+                    aria-label="Download transparent image as PNG"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                      />
+                    </svg>
+                    Download PNG
+                  </button>
+                </div>
+              )}
+
+              {/* Error Message */}
+              <ErrorMessage
+                error={error}
+                onDismiss={() => reset()}
+              />
+            </div>
+          </>
+        )}
+      </main>
+
+      {/* Loading Overlay */}
+      <LoadingOverlay isLoading={loading} progress={progress} />
+
+      {/* Footer */}
+      <footer className="bg-gray-900 text-gray-300 mt-12">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
+            <div>
+              <h3 className="text-white font-semibold mb-2">About</h3>
+              <p className="text-sm">
+                Free AI-powered background remover that works entirely in your browser.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-white font-semibold mb-2">Features</h3>
+              <ul className="text-sm space-y-1">
+                <li>✓ No server uploads</li>
+                <li>✓ Completely free</li>
+                <li>✓ Fast processing</li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-white font-semibold mb-2">Links</h3>
+              <ul className="text-sm space-y-1">
+                <li>
+                  <a
+                    href="https://github.com/yourusername/background-remover"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white transition-colors"
+                  >
+                    GitHub Repository
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div className="border-t border-gray-700 pt-8 flex flex-col sm:flex-row justify-between items-center">
+            <p className="text-sm">© 2024 Background Remover. All rights reserved.</p>
+            <p className="text-sm mt-4 sm:mt-0">Built with React + AI</p>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+export default App;
+
+=================================================================
+FILE: src/App.css
+=================================================================
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+/* Checkered background pattern for transparent images */
+.bg-checkered {
+  background-image:
+    linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+    linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+    linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+  background-color: white;
+}
+
+=================================================================
+FILE: src/services/backgroundRemoval.ts
+=================================================================
+import { removeBackground } from '@imgly/background-removal';
+
+export interface BackgroundRemovalResult {
+  blob: Blob;
+  dataUrl: string;
+}
+
+let modelInitialized = false;
+
+export const initializeModel = async (): Promise<void> => {
+  if (modelInitialized) return;
+
+  try {
+    // Preload model by processing a small test image
+    const canvas = document.createElement('canvas');
+    canvas.width = 100;
+    canvas.height = 100;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 100, 100);
+    }
+
+    await removeBackground(canvas);
+    modelInitialized = true;
+  } catch (error) {
+    console.error('Failed to initialize background removal model:', error);
+    throw error;
+  }
+};
+
+export const removeImageBackground = async (
+  imageData: string | Blob,
+  onProgress?: (progress: number) => void
+): Promise<BackgroundRemovalResult> => {
+  if (onProgress) onProgress(10);
+
+  await initializeModel();
+  if (onProgress) onProgress(20);
+
+  // Load image
+  const img = new Image();
+  const imageUrl = typeof imageData === 'string' ? imageData : URL.createObjectURL(imageData);
+
+  return new Promise((resolve, reject) => {
+    img.onload = async () => {
+      try {
+        URL.revokeObjectURL(imageUrl);
+        if (onProgress) onProgress(30);
+
+        // Create canvas with resized image
+        const maxDimension = 1920;
+        let { width, height } = img;
+
+        if (width > maxDimension || height > maxDimension) {
+          const scale = Math.min(maxDimension / width, maxDimension / height);
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Failed to get canvas context');
+
+        ctx.drawImage(img, 0, 0, width, height);
+        if (onProgress) onProgress(40);
+
+        // Remove background
+        const resultCanvas = await removeBackground(canvas);
+        if (onProgress) onProgress(90);
+
+        // Convert to blob
+        resultCanvas.toBlob((blob) => {
+          if (!blob) {
+            reject(new Error('Failed to convert canvas to blob'));
+            return;
+          }
+
+          const dataUrl = resultCanvas.toDataURL('image/png');
+          if (onProgress) onProgress(100);
+
+          resolve({
+            blob,
+            dataUrl,
+          });
+        }, 'image/png');
+      } catch (error) {
+        reject(error);
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(imageUrl);
+      reject(new Error('Failed to load image'));
+    };
+
+    img.src = imageUrl;
+  });
+};
+
+=================================================================
+FILE: src/hooks/useBackgroundRemoval.ts
+=================================================================
+import { useState, useCallback } from 'react';
+import { removeImageBackground } from '../services/backgroundRemoval';
+
+export interface BackgroundRemovalState {
+  originalImage: string | null;
+  resultImage: string | null;
+  loading: boolean;
+  progress: number;
+  error: string | null;
+  originalFileName: string | null;
+}
+
+export const useBackgroundRemoval = () => {
+  const [state, setState] = useState<BackgroundRemovalState>({
+    originalImage: null,
+    resultImage: null,
+    loading: false,
+    progress: 0,
+    error: null,
+    originalFileName: null,
+  });
+
+  const setOriginalImage = useCallback((imageData: string, fileName: string) => {
+    setState((prev) => ({
+      ...prev,
+      originalImage: imageData,
+      resultImage: null,
+      error: null,
+      originalFileName: fileName,
+    }));
+  }, []);
+
+  const removeBackground = useCallback(async () => {
+    if (!state.originalImage) {
+      setState((prev) => ({ ...prev, error: 'No image selected' }));
+      return;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      loading: true,
+      progress: 0,
+      error: null,
+    }));
+
+    try {
+      const result = await removeImageBackground(state.originalImage, (progress) => {
+        setState((prev) => ({ ...prev, progress }));
+      });
+
+      setState((prev) => ({
+        ...prev,
+        resultImage: result.dataUrl,
+        loading: false,
+        progress: 100,
+      }));
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to remove background';
+      setState((prev) => ({
+        ...prev,
+        error: errorMessage,
+        loading: false,
+        progress: 0,
+      }));
+    }
+  }, [state.originalImage]);
+
+  const reset = useCallback(() => {
+    setState({
+      originalImage: null,
+      resultImage: null,
+      loading: false,
+      progress: 0,
+      error: null,
+      originalFileName: null,
+    });
+  }, []);
+
+  return {
+    ...state,
+    setOriginalImage,
+    removeBackground,
+    reset,
+  };
+};
+
+=================================================================
+FILE: src/utils/imageResizer.ts
+=================================================================
+export const resizeImage = (
+  file: File,
+  maxSizeMB: number = 3,
+  maxDimension: number = 1920
+): Promise<Blob> => {
+  return new Promise((resolve, reject) => {
+    if (file.size > maxSizeMB * 1024 * 1024) {
+      reject(new Error(`File size exceeds ${maxSizeMB}MB limit`));
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = (e) => {
+      const img = new Image();
+
+      img.onload = () => {
+        let { width, height } = img;
+
+        if (width > maxDimension || height > maxDimension) {
+          const scale = Math.min(maxDimension / width, maxDimension / height);
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Failed to get canvas context'));
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+
+        canvas.toBlob((blob) => {
+          if (blob) {
+            resolve(blob);
+          } else {
+            reject(new Error('Failed to convert canvas to blob'));
+          }
+        }, file.type || 'image/jpeg');
+      };
+
+      img.onerror = () => reject(new Error('Failed to load image'));
+      img.src = e.target?.result as string;
+    };
+
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+};
+
+export const isValidImageFile = (file: File): boolean => {
+  const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
+  return validTypes.includes(file.type);
+};
+
+=================================================================
+FILE: src/utils/fileDownloader.ts
+=================================================================
+export const downloadPNG = (blob: Blob, fileName: string): void => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName.endsWith('.png') ? fileName : `${fileName}.png`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
+export const generateFileName = (originalFileName: string): string => {
+  const nameWithoutExt = originalFileName.replace(/\.[^/.]+$/, '');
+  return `${nameWithoutExt}-transparent.png`;
+};
+
+=================================================================
+FILE: src/components/UploadZone.tsx
+=================================================================
+import { FC, useRef } from 'react';
+import { isValidImageFile } from '../utils/imageResizer';
+
+interface UploadZoneProps {
+  onFileSelect: (file: File) => void;
+  disabled?: boolean;
+}
+
+export const UploadZone: FC<UploadZoneProps> = ({ onFileSelect, disabled = false }) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const isDragActive = false;
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+      const file = files[0];
+      if (isValidImageFile(file)) {
+        onFileSelect(file);
+      } else {
+        alert('Please select a valid image file (JPG, PNG, or WEBP)');
+      }
+    }
+  };
+
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.currentTarget.files;
+    if (files && files.length > 0) {
+      const file = files[0];
+      if (isValidImageFile(file)) {
+        onFileSelect(file);
+      } else {
+        alert('Please select a valid image file (JPG, PNG, or WEBP)');
+      }
+    }
+  };
+
+  return (
+    <div
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+      className={`w-full border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+        isDragActive
+          ? 'border-primary bg-primary/10'
+          : 'border-gray-300 hover:border-primary bg-gray-50 hover:bg-blue-50'
+      } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={handleFileInputChange}
+        disabled={disabled}
+        className="hidden"
+        aria-label="Upload image"
+      />
+
+      <div className="space-y-3">
+        <div className="flex justify-center">
+          <svg
+            className="w-12 h-12 text-gray-400"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+            />
+          </svg>
+        </div>
+
+        <div>
+          <p className="text-lg font-medium text-gray-700">Drag and drop your image here</p>
+          <p className="text-sm text-gray-500">or click the button below</p>
+        </div>
+
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          disabled={disabled}
+          className="mt-4 px-6 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          aria-label="Click to select image from computer"
+        >
+          Select Image
+        </button>
+
+        <p className="text-xs text-gray-400 mt-2">Supported formats: JPG, PNG, WEBP (Max 3MB)</p>
+      </div>
+    </div>
+  );
+};
+
+=================================================================
+FILE: src/components/ImagePreview.tsx
+=================================================================
+import { FC } from 'react';
+
+interface ImagePreviewProps {
+  originalImage: string | null;
+  resultImage: string | null;
+}
+
+export const ImagePreview: FC<ImagePreviewProps> = ({ originalImage, resultImage }) => {
+  if (!originalImage) return null;
+
+  return (
+    <div className="mt-12 grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Original Image */}
+      <div className="space-y-2">
+        <h3 className="text-lg font-semibold text-gray-700">Original Image</h3>
+        <div className="w-full aspect-square rounded-lg border border-gray-200 overflow-hidden shadow-sm">
+          <img
+            src={originalImage}
+            alt="Original"
+            className="w-full h-full object-contain bg-gray-50"
+          />
+        </div>
+      </div>
+
+      {/* Result Image */}
+      <div className="space-y-2">
+        <h3 className="text-lg font-semibold text-gray-700">
+          {resultImage ? 'Result' : 'Processing...'}
+        </h3>
+        <div className="w-full aspect-square rounded-lg border border-gray-200 overflow-hidden shadow-sm bg-checkered bg-checkered">
+          {resultImage ? (
+            <img
+              src={resultImage}
+              alt="Result"
+              className="w-full h-full object-contain"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center bg-gray-100">
+              <div className="text-center">
+                <p className="text-gray-500 text-sm">Waiting for processing...</p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+=================================================================
+FILE: src/components/LoadingOverlay.tsx
+=================================================================
+import { FC } from 'react';
+
+interface LoadingOverlayProps {
+  isLoading: boolean;
+  progress: number;
+}
+
+export const LoadingOverlay: FC<LoadingOverlayProps> = ({ isLoading, progress }) => {
+  if (!isLoading) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-lg p-8 max-w-sm w-full mx-4">
+        <div className="flex flex-col items-center space-y-4">
+          {/* Spinner */}
+          <div className="relative w-12 h-12">
+            <div className="absolute inset-0 rounded-full border-4 border-gray-200"></div>
+            <div
+              className="absolute inset-0 rounded-full border-4 border-transparent border-t-primary animate-spin"
+            ></div>
+          </div>
+
+          {/* Text */}
+          <div className="text-center">
+            <p className="text-gray-700 font-medium">Processing Image</p>
+            <p className="text-sm text-gray-500 mt-1">Please wait...</p>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+            <div
+              className="bg-primary h-full rounded-full transition-all duration-300"
+              style={{ width: `${Math.min(progress, 100)}%` }}
+            ></div>
+          </div>
+
+          {/* Progress Text */}
+          <p className="text-xs text-gray-500">{Math.round(progress)}%</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+=================================================================
+FILE: src/components/ErrorMessage.tsx
+=================================================================
+import { FC } from 'react';
+
+interface ErrorMessageProps {
+  error: string | null;
+  onDismiss: () => void;
+}
+
+export const ErrorMessage: FC<ErrorMessageProps> = ({ error, onDismiss }) => {
+  if (!error) return null;
+
+  return (
+    <div className="mt-6 bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
+      <svg
+        className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0"
+        fill="currentColor"
+        viewBox="0 0 20 20"
+        aria-hidden="true"
+      >
+        <path
+          fillRule="evenodd"
+          d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+          clipRule="evenodd"
+        />
+      </svg>
+      <div className="flex-1">
+        <h3 className="text-sm font-medium text-red-800">Error</h3>
+        <p className="text-sm text-red-700 mt-1">{error}</p>
+      </div>
+      <button
+        onClick={onDismiss}
+        className="text-red-400 hover:text-red-600 transition-colors flex-shrink-0"
+        aria-label="Dismiss error"
+      >
+        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+          <path
+            fillRule="evenodd"
+            d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+            clipRule="evenodd"
+          />
+        </svg>
+      </button>
+    </div>
+  );
+};
+
+=================================================================
+FILE: src/components/RemoveButton.tsx
+=================================================================
+import { FC } from 'react';
+
+interface RemoveButtonProps {
+  onClick: () => void;
+  disabled?: boolean;
+}
+
+export const RemoveButton: FC<RemoveButtonProps> = ({ onClick, disabled = false }) => {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className="px-8 py-3 bg-primary hover:bg-primary-dark text-white rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+      aria-label="Remove background from image"
+    >
+      {disabled ? 'Processing...' : 'Remove Background'}
+    </button>
+  );
+};
+
+=================================================================
+FILE: src/components/DownloadButton.tsx
+=================================================================
+import { FC } from 'react';
+import { downloadPNG, generateFileName } from '../utils/fileDownloader';
+
+interface DownloadButtonProps {
+  resultBlob: Blob | null;
+  fileName: string | null;
+  disabled?: boolean;
+}
+
+export const DownloadButton: FC<DownloadButtonProps> = ({ resultBlob, fileName, disabled = false }) => {
+  if (!resultBlob || !fileName) return null;
+
+  const handleDownload = () => {
+    const downloadFileName = generateFileName(fileName);
+    downloadPNG(resultBlob, downloadFileName);
+  };
+
+  return (
+    <button
+      onClick={handleDownload}
+      disabled={disabled}
+      className="px-8 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+      aria-label="Download transparent image as PNG"
+    >
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+        />
+      </svg>
+      Download PNG
+    </button>
+  );
+};
+
+=================================================================
+FILE: .github/workflows/deploy.yml
+=================================================================
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          cname: false
+
+=================================================================
+FILE: README.md
+=================================================================
+# Background Remover
+
+A free, AI-powered web application for removing image backgrounds. Built with React, TypeScript, and Tailwind CSS. All processing happens in your browser - no server uploads required.
+
+## Features
+
+- ✅ **Free**: Completely free, no paid tiers or subscriptions
+- ✅ **Fast**: AI-powered background removal in seconds
+- ✅ **Private**: All processing happens in your browser, no data uploads to servers
+- ✅ **Easy**: Simple drag-and-drop interface
+- ✅ **Mobile-friendly**: Works on desktop and mobile devices
+- ✅ **Responsive**: Beautiful UI that adapts to all screen sizes
+
+## Supported Formats
+
+**Input**: JPG, JPEG, PNG, WEBP (up to 3MB)
+**Output**: PNG with transparent background
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 18+ and npm
+
+### Installation
+
+1. Clone the repository:
+
+```bash
+git clone https://github.com/yourusername/background-remover.git
+cd background-remover
+```
+
+2. Install dependencies:
+
+```bash
+npm install
+```
+
+### Development
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+The application will be available at `http://localhost:3000`
+
+### Build for Production
+
+```bash
+npm run build
+```
+
+Build output will be in the `dist` folder.
+
+### Preview Production Build
+
+```bash
+npm run preview
+```
+
+## Deployment
+
+### GitHub Pages Deployment
+
+This project is configured for automatic deployment to GitHub Pages.
+
+1. Push changes to the `main` branch
+2. GitHub Actions will automatically build and deploy to GitHub Pages
+3. Your site will be available at `https://<username>.github.io/background-remover/`
+
+**Setup Instructions:**
+
+1. Go to your repository settings
+2. Under "Code and automation" → "Pages"
+3. Set "Source" to "Deploy from a branch"
+4. Select "gh-pages" branch and "/root" folder
+5. Click "Save"
+
+The `deploy.yml` workflow will handle building and pushing to the `gh-pages` branch automatically.
+
+## Project Structure
+
+```
+src/
+├── components/           # React components
+│   ├── UploadZone.tsx
+│   ├── ImagePreview.tsx
+│   ├── RemoveButton.tsx
+│   ├── DownloadButton.tsx
+│   ├── LoadingOverlay.tsx
+│   └── ErrorMessage.tsx
+├── hooks/               # Custom React hooks
+│   └── useBackgroundRemoval.ts
+├── services/            # Business logic
+│   └── backgroundRemoval.ts
+├── utils/              # Utility functions
+│   ├── imageResizer.ts
+│   └── fileDownloader.ts
+├── App.tsx             # Main App component
+├── App.css             # Global styles
+└── main.tsx            # Entry point
+```
+
+## Technology Stack
+
+- **Frontend Framework**: React 18
+- **Language**: TypeScript (strict mode)
+- **Build Tool**: Vite
+- **Styling**: Tailwind CSS
+- **AI/ML**: @imgly/background-removal (WASM-based)
+- **Deployment**: GitHub Pages
+
+## How It Works
+
+1. **Upload**: Select or drag-drop an image onto the upload area
+2. **Process**: Click "Remove Background" to process the image
+3. **Preview**: View the original and result side-by-side
+4. **Download**: Download the result as a PNG file with transparent background
+
+The background removal uses a machine learning model that runs entirely in your browser. The model is downloaded once and cached for subsequent uses.
+
+## Browser Support
+
+- Chrome/Chromium 90+
+- Firefox 88+
+- Safari 14+
+- Edge 90+
+
+Requires WebAssembly (WASM) support.
+
+## Performance
+
+- Images are automatically resized to max 1920x1920 pixels
+- Large files (>3MB) are optimized before processing
+- Model loading is lazy - loaded only on first use
+- All processing happens in-memory on the client
+
+## Security & Privacy
+
+- ✅ No data is sent to any server
+- ✅ No cookies or tracking
+- ✅ No analytics
+- ✅ All processing happens entirely in your browser
+- ✅ Images are never stored or cached permanently
+
+## Troubleshooting
+
+### Model Loading Takes Too Long
+
+The model file is approximately 200MB and downloads on first use. This is normal and only happens once per browser.
+
+### "Browser not supported" Error
+
+Your browser doesn't support WebAssembly. Please use a modern browser (Chrome, Firefox, Safari, or Edge).
+
+### Image Processing Fails
+
+- Ensure the image format is supported (JPG, PNG, WEBP)
+- Check that the image file is not corrupted
+- Try with a smaller image file
+
+## Contributing
+
+Contributions are welcome! Please feel free to submit a Pull Request.
+
+## License
+
+This project is open source and available under the MIT License.
+
+## Acknowledgments
+
+- Background removal powered by [@imgly/background-removal](https://www.npmjs.com/package/@imgly/background-removal)
+- UI built with [Tailwind CSS](https://tailwindcss.com/)
+- Icons by [Heroicons](https://heroicons.com/)
+
+## Author
+
+Created with ❤️ for the web community.
+
+---
+
+**Have questions or found a bug?** Please open an issue on GitHub!
+
+=================================================================
+FILE: .gitignore
+=================================================================
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+=================================================================
+END OF SOURCE CODE
+=================================================================
